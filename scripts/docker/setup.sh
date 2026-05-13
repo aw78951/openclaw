@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT_DIR"
 source "$ROOT_DIR/scripts/lib/docker-build.sh"
 COMPOSE_FILE="$ROOT_DIR/docker-compose.yml"
 EXTRA_COMPOSE_FILE="$ROOT_DIR/docker-compose.extra.yml"
@@ -183,6 +184,10 @@ contains_disallowed_chars() {
 
 is_valid_timezone() {
   local value="$1"
+  # Linux/macOS containers ship tzdata here; Git Bash on Windows often does not.
+  if [[ ! -d "/usr/share/zoneinfo" ]]; then
+    return 0
+  fi
   [[ -e "/usr/share/zoneinfo/$value" && ! -d "/usr/share/zoneinfo/$value" ]]
 }
 
@@ -438,7 +443,10 @@ upsert_env() {
   shift
   local -a keys=("$@")
   local tmp
-  tmp="$(mktemp)"
+  tmp="$(mktemp 2>/dev/null || true)"
+  if [[ -z "$tmp" ]]; then
+    tmp="${TMPDIR:-/tmp}/openclaw-docker-setup.env.$$.$RANDOM"
+  fi
   # Use a delimited string instead of an associative array so the script
   # works with Bash 3.2 (macOS default) which lacks `declare -A`.
   local seen=" "

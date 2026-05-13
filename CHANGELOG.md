@@ -6,6 +6,7 @@ Docs: https://docs.openclaw.ai
 
 ### Fixes
 
+- Docker: make `scripts/docker/setup.sh` friendlier on Windows Git Bash (skip tzdata path check when `/usr/share/zoneinfo` is missing, stable repo-root cwd for Compose, resilient `.env` temp file).
 - fix(memory-wiki): require admin scope for ingest [AI]. (#80897) Thanks @pgondhi987.
 - memory-wiki: require write scope for Obsidian search [AI]. (#80904) Thanks @pgondhi987.
 - Build: skip copied metadata for bundled plugins that are excluded from build entries, preventing update/status rebuilds from advertising missing QQ Bot runtime files. (#80925)
@@ -13,6 +14,7 @@ Docs: https://docs.openclaw.ai
 
 ### Changes
 
+- Docker: mount a named volume on `/home/node/.openclaw/npm` in the bundled `docker-compose.yml` so npm-installed plugins are not world-writable bind mounts (common on Docker Desktop Windows NTFS paths).
 - Models/OpenAI CLI auth: make `openclaw models auth login --provider openai` start the ChatGPT/Codex account login by default, while `--method api-key` remains the explicit OpenAI API-key setup path.
 - Google/Gemini: normalize retired Gemini 3 Pro Preview ids inside SDK OAuth auth-result default config patches, so helper-built provider auth flows emit `google/gemini-3.1-pro-preview` for Gemini 3.1 testing.
 - Google/Gemini: normalize retired Gemini 3 Pro Preview ids returned by direct `openclaw models auth login --set-default` provider auth flows before writing config, so Gemini testing targets `google/gemini-3.1-pro-preview`.

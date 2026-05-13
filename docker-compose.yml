@@ -12,7 +12,7 @@ services:
       # `.env` (used by Compose for the bind-mount source below) cannot leak
       # into runtime code that resolves these env vars inside the container.
       # Without this override, a macOS host path like /Users/<you>/.openclaw/...
-      # imported from .env caused first-reply `mkdir '/Users'` EACCES failures
+      # imported from `.env` caused first-reply `mkdir '/Users'` EACCES failures
       # in Linux Docker (#77436).
       OPENCLAW_CONFIG_DIR: /home/node/.openclaw
       OPENCLAW_WORKSPACE_DIR: /home/node/.openclaw/workspace
@@ -38,6 +38,10 @@ services:
     volumes:
       - ${OPENCLAW_CONFIG_DIR:-${HOME:-/tmp}/.openclaw}:/home/node/.openclaw
       - ${OPENCLAW_WORKSPACE_DIR:-${HOME:-/tmp}/.openclaw/workspace}:/home/node/.openclaw/workspace
+      # npm-installed plugins: named volume avoids world-writable bind mounts
+      # (common on Docker Desktop + Windows NTFS). If `plugins install` hits EACCES
+      # on first use: `docker compose exec -u root openclaw-gateway chown -R node:node /home/node/.openclaw/npm`
+      - openclaw_plugin_npm:/home/node/.openclaw/npm
       ## Uncomment the lines below to enable sandbox isolation
       ## (agents.defaults.sandbox). Requires Docker CLI in the image
       ## (build with --build-arg OPENCLAW_INSTALL_DOCKER_CLI=1) or use
@@ -56,9 +60,11 @@ services:
       - no-new-privileges:true
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # Host publishes the Gateway listener (HTTP + WebSocket + Control UI on one port).
+    # Default host port is 18789; override the left side with OPENCLAW_GATEWAY_PORT in `.env`.
     ports:
-      - "${OPENCLAW_GATEWAY_PORT:-18789}:18789"
-      - "${OPENCLAW_BRIDGE_PORT:-18790}:18790"
+      - "${OPENCLAW_GATEWAY_PORT:-18789}:18789/tcp"
+      - "${OPENCLAW_BRIDGE_PORT:-18790}:18790/tcp"
     init: true
     restart: unless-stopped
     command:
@@ -112,9 +118,13 @@ services:
     volumes:
       - ${OPENCLAW_CONFIG_DIR:-${HOME:-/tmp}/.openclaw}:/home/node/.openclaw
       - ${OPENCLAW_WORKSPACE_DIR:-${HOME:-/tmp}/.openclaw/workspace}:/home/node/.openclaw/workspace
+      - openclaw_plugin_npm:/home/node/.openclaw/npm
     stdin_open: true
     tty: true
     init: true
     entrypoint: ["node", "dist/index.js"]
     depends_on:
       - openclaw-gateway
+
+volumes:
+  openclaw_plugin_npm:

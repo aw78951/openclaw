@@ -381,6 +381,52 @@ See [ClawDock](/install/clawdock) for the full helper guide.
 
   </Accordion>
 
+  <Accordion title="World-writable plugins on Windows bind mounts">
+    If config validation warns with `blocked plugin candidate: world-writable path
+    (... mode=0777)` under `/home/node/.openclaw/npm/node_modules/...`, OpenClaw
+    refuses to load that plugin until the path is not world-writable (clear the
+    write bit for others, for example with `chmod o-w`).
+
+    Try tightening permissions from inside the gateway container (as `node`):
+
+    ```bash
+    docker compose exec openclaw-gateway \
+      chmod -R o-w /home/node/.openclaw/npm/node_modules
+    ```
+
+    If the warning persists, also clear the bit on parent dirs that appear in the
+    diagnostic (for example `/home/node/.openclaw/npm`).
+
+    On **Docker Desktop for Windows**, bind mounts from `C:\` / `D:\` NTFS paths
+    are often visible inside Linux as `0777`, and `chmod` may not stick or may
+    not change what the Linux VM reports. In that case prefer one of these:
+
+    - **Default fix in this repo:** the bundled `docker-compose.yml` mounts a
+      named Docker volume on `/home/node/.openclaw/npm` so npm-installed plugins
+      live on a normal Linux filesystem while config and workspace stay on the
+      host bind mounts. Recreate the stack after pulling (`docker compose up -d`).
+      On the **first** use, Docker may create that volume owned by `root`, which
+      can make `openclaw plugins install` fail with `EACCES` under
+      `/home/node/.openclaw/npm`. Fix once:
+
+      ```bash
+      docker compose exec -u root openclaw-gateway chown -R node:node /home/node/.openclaw/npm
+      ```
+
+      Then reinstall plugins (the volume starts empty on first boot).
+
+    - Store OpenClaw state on the **WSL2 Linux filesystem** (for example
+      `\\wsl$\Ubuntu\home\youruser\.openclaw` from Windows Explorer, adjusting the
+      distro name and username) and point `OPENCLAW_CONFIG_DIR` /
+      `OPENCLAW_WORKSPACE_DIR` at that path so normal Unix modes apply, or
+    - Persist `/home/node` with **`OPENCLAW_HOME_VOLUME`** (named Docker volume)
+      so plugin installs live on ext4 instead of the NTFS bind mount.
+
+    After permissions are sane, rerun `openclaw doctor` or your channel command
+    to confirm the plugin is no longer blocked.
+
+  </Accordion>
+
   <Accordion title="Faster rebuilds">
     Order your Dockerfile so dependency layers are cached. This avoids re-running
     `pnpm install` unless lockfiles change:
